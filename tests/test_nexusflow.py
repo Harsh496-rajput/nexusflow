@@ -66,7 +66,7 @@ def test_owner_search_moves_and_last_task_removal(page):
     p.fill("#search", "")
     for i in range(2):
         confirm(p)
-        p.locator(".item button").first.click()
+        p.get_by_role("button", name="Delete").first.click()
     assert p.input_value("#owner") == ""
     assert read(p, ".item strong") == ["Design"]
 
@@ -83,3 +83,17 @@ def test_filtering_does_not_drop_tasks_from_export(page):
         ("Test", "Done"),
         ("Design", "Backlog"),
     ]
+
+
+def test_reassign_updates_owners_and_preserves_priority(page):
+    add(page, "Review", "Sam", "High", "In progress")
+    page.select_option("#owner", "Sam")
+    page.once("dialog", lambda dialog: dialog.accept("  "))
+    page.click("text=Reassign")
+    assert page.input_value("#owner") == "Sam"
+    page.once("dialog", lambda dialog: dialog.accept(" Mira "))
+    page.click("text=Reassign")
+    assert read(page, "#owner option") == ["All owners", "Mira"]
+    page.reload()
+    assert read(page, ".item p") == ["Mira · High"]
+    assert page.input_value(".item select") == "In progress"
