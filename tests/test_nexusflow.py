@@ -97,3 +97,32 @@ def test_reassign_updates_owners_and_preserves_priority(page):
     page.reload()
     assert read(page, ".item p") == ["Mira · High"]
     assert page.input_value(".item select") == "In progress"
+
+
+def test_undo_restores_only_the_latest_task_in_order_under_filters(page):
+    for name, owner in [("Plan", "Sam"), ("Check", "Dev"), ("Ship", "Sam")]:
+        add(page, name, owner, "High", "In progress")
+    assert page.is_hidden("#undo")
+    delete = page.get_by_role("button", name="Delete", exact=True)
+    confirm(page)
+    delete.first.click()
+    confirm(page)
+    delete.first.click()
+    page.once("dialog", lambda d: d.dismiss())
+    delete.first.click()
+    add(page, "Review", "Sam", "Low", "Done")
+    page.select_option("#owner", "Sam")
+    page.fill("#search", "Ship")
+    page.click("#undo")
+    assert page.is_hidden("#undo")
+    assert "Restored Check" in page.inner_text("#message")
+    assert read(page, ".item strong") == ["Ship"]
+    assert read(page, ".stats strong")[0] == "1 / 3"
+    page.fill("#search", "")
+    page.select_option("#owner", "")
+    assert read(page, ".item strong") == ["Check", "Ship", "Review"]
+    page.reload()
+    assert read(page, ".item strong") == ["Check", "Ship", "Review"]
+    assert read(page, ".item p")[0] == "Dev · High"
+    assert page.locator(".item select").first.input_value() == "In progress"
+    assert page.is_hidden("#undo")
